@@ -19,6 +19,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  // Resolves relative canonical / Open Graph URLs (landing, privacy). Fixed
+  // to production so preview deploys point crawlers at the real site.
+  metadataBase: new URL("https://pocketpirate.com"),
   applicationName: "PocketPirate",
   title: {
     default: "PocketPirate",

@@ -911,7 +911,7 @@ Done and on `main`:
   ("4 Sept 2026"), and every expense row then fails hydration (seen
   2026-09-09 on `/groups/[id]`). The locale is fine only after hydration
   (`LocalTime` / `AddedAt`, the mounted-gated stats charts).
-- **Navigation feel**: `loading.tsx` for `/`, `/groups`, `/groups/[id]`,
+- **Navigation feel**: `loading.tsx` for `/` (in `app/(home)/` since 2026-12-18), `/groups`, `/groups/[id]`,
   `/categories`, `/stats` (`components/skeleton.tsx`: `PageSkeleton`
   renders the real `AppHeader` with the destination tab active plus
   `Bone` / `ListSkeleton` placeholders) so the shell paints on tap and
@@ -1142,6 +1142,48 @@ Done and on `main`:
   and `SettleUpForm` shows "Alice paid Bob". Typecheck/lint/build only —
   not seen in a browser.
 
+- **Public landing + privacy pages** (2026-12-18; build, lint and a
+  curl + headless-Chromium check at 375px in both themes against `next
+  start`, signed out only — **the signed-in `/` was not opened**).
+  **Signed-out routing moved into the middleware**
+  (`lib/supabase/middleware.ts`, after `getClaims()`): `/` is
+  **rewritten** to `/welcome` (static landing, URL stays `/`), any
+  non-public path is **307'd to `/login?next=<path+query>`** (RSC
+  requests too), and a direct hit on `/welcome` 307s to `/`. Public paths
+  are an **allow-list** (`PUBLIC_PATHS`: `/login`, `/callback`,
+  `/offline`, `/privacy`, `/robots.txt`, `/sitemap.xml`, plus
+  `/.well-known/` and dev `/__nextjs*`) — **a new public route must be
+  added there or it redirects to login**. Redirects and the rewrite carry
+  Supabase's rotated cookies + no-store headers (`copySession`). Pages
+  keep their own `getClaims()` redirect as a second line of defence.
+  **The root `loading.tsx` moved with `/`'s page into `app/(home)/`**:
+  at the root it wrapped every route, so even *static* pages (landing,
+  privacy, `/offline`) shipped the "Expenses" skeleton — app header and
+  Sign out button included — with the real content in a hidden div
+  swapped in by script; now no public page has a skeleton, swap or
+  `<meta refresh>`. Rule: **never put `loading.tsx` at the app root**.
+  `components/public-page.tsx`: `PublicPage` (wordmark + Sign in header,
+  no tabs/bottom bar, so no `--bottom-nav-space` padding), `PublicFooter`
+  (© · Privacy policy · contact) and `CONTACT_EMAIL` =
+  `support@pocketpirate.com` (**not receiving mail yet**, see item 3).
+  Landing (`app/welcome/page.tsx`): headline, "Get started with Google" →
+  `/login`, five feature cards, a data line linking the policy;
+  `title.absolute`, canonical `/`, Open Graph text (no image yet).
+  `/privacy`: what is collected (Google name/email/picture, entered data,
+  group change history), use (no ads/analytics/selling, Google API
+  Limited Use statement), who sees what (personal = you; co-members see
+  name/email/picture and all group records; invite-link holders see
+  group name/count/inviter name), processors (Supabase Mumbai, Vercel,
+  Google), cookies/localStorage/service worker, deletion by email (no
+  in-app account deletion — ties to the "deleted profiles vs. splits"
+  backlog item), under-18s, changes. **Keep it true to the code**: a step
+  that collects something new updates the page and `LAST_UPDATED`.
+  `/login` gained a privacy-policy line under the card. Root layout sets
+  `metadataBase: https://pocketpirate.com` (previews point canonicals at
+  production). `BanknoteIcon` takes `className`. Not done: `robots.ts` /
+  `sitemap.ts` (both 404 today, allowed through the middleware), an OG
+  image, sign-out still lands on `/login` rather than the landing.
+
 Not yet built (immediate next steps):
 0. **Feedback plan, remaining steps** (approved 2026-09-19; one step per
    session, full text in `~/.claude/plans/ok-before-we-cryptic-lollipop.md`):
@@ -1313,24 +1355,15 @@ Not yet built (immediate next steps):
    to `bom1` (dashboard).
 2. Custom SMTP for auth emails (see backlog), then restore email+password
    sign-in. Account menu contents (theme switch + display-name editor).
-3. **Public landing + privacy pages** (next build step, decided
-   2026-09-18; not started). A public `/privacy` page and a simple
-   public landing at `/` for signed-out visitors (signed-in users keep
-   the expense list). One step, no schema change. It unblocks four
-   things at once: (a) publishing the Google OAuth app — Audience →
-   "Publish app" is greyed out until the Branding page has a
-   privacy-policy link; (b) Google **brand verification**, the free fix
-   for the account chooser saying "continue to
-   ymsixpeyipgtetfucnkp.supabase.co" (needs a published app, a public
-   homepage describing the app + linking the policy, and the domain
-   verified in Search Console; takes a few business days; add the logo
-   only then — uploading one starts verification); (c) the App Store /
-   Play Store listing requirements; (d) link previews and crawlers,
-   which today get a 200 loading skeleton + `<meta refresh>` to
-   `/login` because `loading.tsx` streams before the page's
-   `redirect()` — do the signed-out redirect for the other routes in
-   the middleware while there. After it ships: fill the privacy link on
-   the Branding page, publish, request verification.
+3. **Google OAuth publish + brand verification** (manual, unblocked by
+   the public pages built 2026-12-18): set up Cloudflare Email Routing
+   first so `support@pocketpirate.com` (the contact on `/privacy` and the
+   footer) actually receives mail; then Google Auth Platform → Branding:
+   privacy policy link `https://pocketpirate.com/privacy`, home page
+   `https://pocketpirate.com`; Audience → Publish app; verify the domain
+   in Search Console; request brand verification (logo only then).
+   Have the privacy text read over before publishing — it is a draft
+   written to match the code, not legal review.
 4. **Small manual leftovers from the domain move** (none blocking):
    Cloudflare Email Routing (hello@ / support@ → Gmail; accept the MX +
    TXT records it offers — the stores need a support address and the

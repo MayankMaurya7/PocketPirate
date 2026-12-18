@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
@@ -49,6 +50,16 @@ export default async function LoginPage({
           </Suspense>
         </div>
 
+        <p className="mt-6 text-center text-xs text-zinc-500 dark:text-zinc-400">
+          By continuing you agree to how we handle your data, set out in our{" "}
+          <Link
+            href="/privacy"
+            className="font-medium text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-400"
+          >
+            privacy policy
+          </Link>
+          .
+        </p>
       </div>
     </main>
   );
