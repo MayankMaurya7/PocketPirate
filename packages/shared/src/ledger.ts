@@ -78,12 +78,11 @@ export function attributeExpenseDebts(
 /**
  * Step 2 of the rule on its own: turn net positions (user id → paid − owed,
  * summing to zero) into who-owes-whom by the end-to-end overlap sweep. Used
- * per expense above, and by a group's "simplify debts" view, which feeds it
- * every member's net position per currency instead — the same deterministic
- * pairing, so the database's leave guard only has to check that a member's
- * net is zero to know they appear in no simplified debt. Not the minimum
- * number of transfers in general (that is NP-hard), but never more than
- * people − 1.
+ * per expense above, and by a group's "simplify debts" plan, which feeds it
+ * every member's net position **from expenses alone** per currency (never
+ * the payments — those only tick the plan's rows down, see
+ * `groupLedger`). Not the minimum number of transfers in general (that is
+ * NP-hard), but never more than people − 1.
  */
 export function debtsFromNets(nets: ReadonlyMap<string, number>): ExpenseDebt[] {
   const creditors = [...nets]

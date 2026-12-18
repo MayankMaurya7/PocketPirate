@@ -537,25 +537,50 @@ Done and on `main`:
   true/false across the flip).
 - **Simplify debts** toggle on `/groups/[id]`: `groupLedger(expenses,
   settlements, { simplify })` (`lib/balances.ts`) still builds the pairwise
-  ledger and the net balances, then, when on, folds every member's net
-  position per currency through `debtsFromNets` — the overlap sweep
-  extracted from `attributeExpenseDebts` in `packages/shared/src/ledger.ts`
-  (same deterministic rule, so a member is in a simplified debt **iff**
-  their net ≠ 0, which is exactly what the guard checks; balances are
-  identical in both modes). Not minimum-transfer in general (NP-hard):
-  in ~1% of random ledgers the sweep yields more rows than the direct
-  view, never more than members − 1. `SimplifyDebtsToggle` (client
+  ledger and the net balances, then, when on, shows a **plan + payments**
+  (since 2026-10-14): the plan is everyone's net position **from expenses
+  alone**, per currency, re-paired by `debtsFromNets` (the per-expense
+  sweep in `packages/shared/src/ledger.ts`; same function the DB rule
+  mirrors) — fewer rows, but you may owe someone you never split with;
+  recorded payments are then **netted into the plan's rows pair by pair**,
+  so a payment only ever reduces the row between those two people, and
+  paying more than the row shows as money owed back to the payer, never
+  rerouted through anyone else. The rows always sum to the net balances
+  (identical in both modes), so net ≠ 0 ⇒ in some row; the one gap with
+  the guard: a member at net 0 who overpaid one person and still owes
+  another has rows here (UI blocks leaving) while `has_unsettled_balance`
+  (net position) would allow it — the UI is the stricter side, never the
+  reverse. The plan is redone only when an expense changes (a late expense
+  can reshuffle it; acceptable: "the expenses changed", unlike a payment
+  moving other people's rows). **Why**: the previous version re-paired
+  everyone from nets that *included* the payments, so recording nitin's
+  ₹12,000 on Thailand 2026 reshuffled Abhinav's and Prantak's rows (user
+  report 2026-10-14: "others who did nothing would think the app is
+  malfunctioning"). A "sticky rerouting" alternative (route the expense
+  ledger around anyone who both owes and is owed, then net payments in)
+  was built and tested first (3,000 random ledgers, 0 reshuffles on
+  on-row payments) and **dropped**: run on the real Thailand data it gave
+  19 rows where the sweep gives 9, and because its routing differs from
+  what people had already paid against, it showed Arihant as having
+  overpaid by ₹5,360 when he paid exactly what the app said. Verified on
+  the live group's data via `db query` + the compiled ledger (script in
+  the session scratchpad): the plan reproduces the rows people first saw
+  (nitin 19,993.97, Arihant 25,803.62, Ashutosh 26,801.60, …), nitin's
+  payment moves only his row to 7,993.97, rows sum to nets; two "owed
+  back" rows (you owe Shakti ₹1,140.29, Shubh owes Sanskar ₹263.88) are
+  the one-time cost of payments made against the old reshuffled rows.
+  `SimplifyDebtsToggle` (client
   `role="switch"`, in the Balances section header; disabled read-out for
   non-owners with a tooltip) updates `groups.simplify_debts` with
   `.select("id").maybeSingle()` so a policy-filtered update surfaces as
   "Only an owner can change this", then `router.refresh()`. The section
   copy switches between "Direct debts … between two people" and
   "Simplified into fewer payments … you may owe someone you never split
-  with". Settle-up, `DebtItem`, `MemberItem` and the leave blocker
+  with" (now "…from everyone's share of the expenses… Recording a payment
+  only changes the row between those two people").
+  Settle-up, `DebtItem`, `MemberItem` and the leave blocker
   (`myDebts.length > 0`) are unchanged and stay consistent with the
-  trigger in both modes. Runtime-checked over 500 random ledgers
-  (balances equal across modes, in-debt ⇔ net ≠ 0, simplified debts sum
-  to each net).
+  trigger in both modes.
 
 - **Expense details dialog**: on any group expense row (group timeline and
   `/`), the title is a button opening `ExpenseDetails` in the shared `Modal`

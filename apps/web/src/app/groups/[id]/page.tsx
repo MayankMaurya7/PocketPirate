@@ -149,8 +149,9 @@ export default async function GroupPage({
   // Mirrors the group_members delete trigger: the sole owner cannot leave,
   // and neither can anyone with an open debt. The trigger reads the same
   // simplify_debts flag as the ledger above, so "in no debt here" and "may
-  // leave" agree in both modes (direct: a net-zero member with offsetting
-  // debts is still blocked; simplified: they are not).
+  // leave" agree in both modes, except that a simplified row left by an
+  // overpayment blocks here while the trigger (net position) would allow
+  // it — the stricter side wins, never the reverse.
   const leaveBlocker: LeaveBlocker | null =
     isOwner && ownerCount === 1
       ? "sole-owner"
@@ -207,7 +208,7 @@ export default async function GroupPage({
             </div>
             <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
               {group.simplify_debts
-                ? "Simplified into fewer payments from everyone's net position, so you may owe someone you never split with. Settle a debt by recording what was paid outside the app."
+                ? "Simplified into fewer payments from everyone's share of the expenses, so you may owe someone you never split with. Recording a payment only changes the row between those two people."
                 : "Direct debts from split expenses and recorded payments between two people. Settle a debt by recording what was paid outside the app."}
             </p>
 
