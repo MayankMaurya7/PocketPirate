@@ -1085,6 +1085,26 @@ Done and on `main`:
   300 un-split → A 1200/600, B 0/300, sums reconcile; multi-payer split and
   un-split; two currencies; former-member bucket; empty input).
 
+- **Migration 015 — TEMPORARY: owners record payments between others**
+  applied 2026-10-14 (verified first in a rolled-back `db query` run of the
+  migration + a 9-case DO block: owner records Alice → Bob, `created_by`
+  spoof / non-party member / non-member party / outsider all 42501, party
+  insert unchanged, a co-owner may record too, the row is visible to a
+  member, the trail logs the owner as actor). Replaces 006's
+  `settlements_insert_party_member` with
+  `settlements_insert_party_or_owner_members`: `created_by` = caller AND
+  (caller is a party OR `private.is_group_owner(group_id, caller)`) AND
+  both parties current members. UPDATE/DELETE (migration 012) are
+  untouched, so under the `parties` edit policy an owner who is not a
+  party cannot correct a payment they recorded — the two parties can.
+  **Meant to be reverted** once a request/confirm settlement flow exists:
+  drop the policy and recreate 006's predicate (the migration header has
+  the recipe). UI: `DebtItem` takes `canRecordForOthers` (the group page
+  passes `isOwner`); an owner sees "Record payment" on "Between other
+  members" rows (hint reads "… · as owner you can record their payment")
+  and `SettleUpForm` shows "Alice paid Bob". Typecheck/lint/build only —
+  not seen in a browser.
+
 Not yet built (immediate next steps):
 0. **Feedback plan, remaining steps** (approved 2026-09-19; one step per
    session, full text in `~/.claude/plans/ok-before-we-cryptic-lollipop.md`):

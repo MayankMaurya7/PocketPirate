@@ -228,6 +228,7 @@ export default async function GroupPage({
                     userId={userId}
                     debt={debt}
                     labels={labels}
+                    canRecordForOthers={isOwner}
                   />
                 ))}
               </ul>

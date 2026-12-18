@@ -12,18 +12,24 @@ const FORMER_MEMBER = "a former member";
 
 /**
  * One "X owes Y" row. When the viewer is one of the two, a button opens the
- * record-payment form inline; other people's debts are shown read-only.
+ * record-payment form inline; other people's debts are shown read-only —
+ * unless the viewer is an owner (`canRecordForOthers`, migration 015,
+ * temporary), who may record a payment the two of them made between
+ * themselves.
  */
 export function DebtItem({
   groupId,
   userId,
   debt,
   labels,
+  canRecordForOthers = false,
 }: {
   groupId: string;
   userId: string;
   debt: Debt;
   labels: MemberLabels;
+  /** Owner-only: offer "Record payment" on debts between other members. */
+  canRecordForOthers?: boolean;
 }) {
   const [settling, setSettling] = useState(false);
 
@@ -32,7 +38,8 @@ export function DebtItem({
   const involved = iOwe || owedToMe;
   // A party who has left the group is not in `labels`; they can't settle
   // either (RLS needs both parties to be members), so no button.
-  const canSettle = involved && debt.from in labels && debt.to in labels;
+  const canSettle =
+    (involved || canRecordForOthers) && debt.from in labels && debt.to in labels;
 
   const nameOf = (id: string) =>
     id === userId ? "You" : (labels[id] ?? FORMER_MEMBER);
@@ -81,7 +88,9 @@ export function DebtItem({
         </p>
         {!involved && (
           <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-            Between other members
+            {canSettle
+              ? "Between other members · as owner you can record their payment"
+              : "Between other members"}
           </p>
         )}
       </div>
