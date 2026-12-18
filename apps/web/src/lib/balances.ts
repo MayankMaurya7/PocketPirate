@@ -32,7 +32,10 @@ import {
  * expenses are in, recording payments changes nothing but the paid rows —
  * the earlier version re-paired everyone from nets that included the
  * payments, so every payment reshuffled unrelated rows (user report
- * 2026-10-14). The plan is redone only when an expense changes.
+ * 2026-10-14). The plan is redone only when an expense changes. The one
+ * exception: when the paid rows close a loop (A owes B owes C owes A), the
+ * loop is cancelled out, which shrinks every row in it — otherwise a group
+ * whose nets are all zero could still list debts (`cancelCycles`).
  *
  * Net balances are the same in both modes, and the rows always sum to
  * them, so a member with a non-zero net is always in some row. The
@@ -220,7 +223,89 @@ export function groupLedger(
       simplified.push({ from, to, currency, minorUnits: Math.abs(net) });
     }
   }
-  simplified.sort((a, b) => b.minorUnits - a.minorUnits);
+  const settled = cancelCycles(simplified);
+  settled.sort((a, b) => b.minorUnits - a.minorUnits);
 
-  return { debts: simplified, balances };
+  return { debts: settled, balances };
+}
+
+/**
+ * Removes circular debts (A owes B, B owes C, C owes A) per currency by
+ * subtracting the loop's smallest row from every row in it, until no loop
+ * is left. Nobody's net changes, rows only shrink and no new pair appears.
+ *
+ * Payments made against an older plan, or to someone the plan doesn't
+ * point at, leave such loops behind once netted into their own pair's
+ * row: Thailand Trip (2026-12-18) had every net at zero yet showed six
+ * rows in three loops.
+ */
+function cancelCycles(debts: Debt[]): Debt[] {
+  const byCurrency = new Map<string, Debt[]>();
+  for (const debt of debts) {
+    const list = byCurrency.get(debt.currency) ?? [];
+    list.push({ ...debt });
+    byCurrency.set(debt.currency, list);
+  }
+
+  const result: Debt[] = [];
+  for (const list of byCurrency.values()) {
+    // Deterministic order, so the same ledger always cancels the same way.
+    list.sort((a, b) =>
+      a.from !== b.from ? (a.from < b.from ? -1 : 1) : a.to < b.to ? -1 : a.to > b.to ? 1 : 0,
+    );
+    for (;;) {
+      const cycle = findCycle(list.filter((debt) => debt.minorUnits > 0));
+      if (!cycle) {
+        break;
+      }
+      const smallest = Math.min(...cycle.map((debt) => debt.minorUnits));
+      for (const debt of cycle) {
+        debt.minorUnits -= smallest;
+      }
+    }
+    result.push(...list.filter((debt) => debt.minorUnits > 0));
+  }
+  return result;
+}
+
+/** The rows of one directed loop among `debts`, or null when there is none. */
+function findCycle(debts: Debt[]): Debt[] | null {
+  const outgoing = new Map<string, Debt[]>();
+  for (const debt of debts) {
+    const list = outgoing.get(debt.from) ?? [];
+    list.push(debt);
+    outgoing.set(debt.from, list);
+  }
+
+  const done = new Set<string>();
+  // Depth-first walk; `path` holds the rows from the start to the current
+  // member, `onPath` the members on it.
+  const visit = (member: string, path: Debt[], onPath: Set<string>): Debt[] | null => {
+    onPath.add(member);
+    for (const debt of outgoing.get(member) ?? []) {
+      if (onPath.has(debt.to)) {
+        const start = path.findIndex((row) => row.from === debt.to);
+        return [...path.slice(start === -1 ? path.length : start), debt];
+      }
+      if (!done.has(debt.to)) {
+        const found = visit(debt.to, [...path, debt], onPath);
+        if (found) {
+          return found;
+        }
+      }
+    }
+    onPath.delete(member);
+    done.add(member);
+    return null;
+  };
+
+  for (const member of outgoing.keys()) {
+    if (!done.has(member)) {
+      const found = visit(member, [], new Set());
+      if (found) {
+        return found;
+      }
+    }
+  }
+  return null;
 }

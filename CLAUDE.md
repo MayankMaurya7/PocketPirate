@@ -545,7 +545,19 @@ Done and on `main`:
   recorded payments are then **netted into the plan's rows pair by pair**,
   so a payment only ever reduces the row between those two people, and
   paying more than the row shows as money owed back to the payer, never
-  rerouted through anyone else. The rows always sum to the net balances
+  rerouted through anyone else. **Then circular debts are cancelled**
+  (`cancelCycles`, 2026-12-18): if the rows form a loop (A owes B owes C
+  owes A) in one currency, the loop's smallest row is subtracted from
+  every row in it until none is left — nets unchanged, rows only shrink,
+  no new pair. Found while testing: Thailand Trip had every net at 0 yet
+  showed 6 rows in 3 loops (payments made against the old reshuffled
+  plan), which also blocked everyone from leaving; it now shows none.
+  Thailand 2026 (no loops) is unchanged. The cost: a payment that closes
+  a loop shrinks rows of people outside that payment. Checked offline on
+  the live data of Goa Trip, Thailand 2026 and Thailand Trip (a partial
+  payment and an overpayment on every row: only that row moves, an
+  overpayment flips to owed-back, rows sum to nets) and 3,000 random
+  ledgers (no loops left, rows sum to nets). The rows always sum to the net balances
   (identical in both modes), so net ≠ 0 ⇒ in some row; the one gap with
   the guard: a member at net 0 who overpaid one person and still owes
   another has rows here (UI blocks leaving) while `has_unsettled_balance`
