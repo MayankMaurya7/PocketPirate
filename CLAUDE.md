@@ -1356,18 +1356,25 @@ Not yet built (immediate next steps):
 2. Custom SMTP for auth emails (see backlog), then restore email+password
    sign-in. Account menu contents (theme switch + display-name editor).
 3. **Google OAuth publish + brand verification** (manual, unblocked by
-   the public pages built 2026-12-18): set up Cloudflare Email Routing
-   first so `support@pocketpirate.com` (the contact on `/privacy` and the
-   footer) actually receives mail; then Google Auth Platform → Branding:
+   the public pages built 2026-12-18). **Email Routing done 2026-12-18**:
+   Cloudflare → Email Service → Email Routing enabled on the zone (3
+   `route*.mx.cloudflare.net` MX + SPF TXT + `cf2024-1._domainkey` DKIM,
+   added by Cloudflare, coexisting with the flattened apex CNAME — site
+   re-checked 200), `support@pocketpirate.com` → the dedicated Gmail
+   inbox `pocketpirate01@gmail.com` (verified destination; test mail
+   arrived). Receive-only: replies go out from the Gmail address until an
+   outgoing provider (custom SMTP item) allows "send as support@". That
+   Gmail is the app's operations inbox; the developer's personal account
+   stays owner of every dashboard (Google Cloud, Cloudflare, Supabase,
+   Vercel, GitHub) and the new one is added beside it, never instead.
+   Next: Google Auth Platform → Branding:
    privacy policy link `https://pocketpirate.com/privacy`, home page
    `https://pocketpirate.com`; Audience → Publish app; verify the domain
    in Search Console; request brand verification (logo only then).
    Have the privacy text read over before publishing — it is a draft
    written to match the code, not legal review.
 4. **Small manual leftovers from the domain move** (none blocking):
-   Cloudflare Email Routing (hello@ / support@ → Gmail; accept the MX +
-   TXT records it offers — the stores need a support address and the
-   custom-SMTP backlog item uses the same zone); reinstall the
+   `hello@` alias if wanted (support@ is done, see item 3); reinstall the
    home-screen app from https://pocketpirate.com (the old install is
    bound to the vercel.app origin and keeps the old name/icon);
    register pocketpirate.app + .in; create the App Store Connect record
